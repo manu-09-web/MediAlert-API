@@ -1,0 +1,41 @@
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8-sig", extra="ignore")
+
+    # Base de datos: SQLite para desarrollo, PostgreSQL en AWS
+    database_url: str = "sqlite:///./medialert.db"
+
+    # Sesión
+    jwt_secret: str
+    access_minutos: int = 60
+    refresh_dias: int = 30
+
+    # Reglas de negocio
+    tolerancia_minutos: int = 120
+    posponer_minutos: int = 15
+    max_posposiciones: int = 3
+    intervalos_horas: list[int] = [4, 6, 8, 12, 24]
+    max_duracion_dias: int = 90
+    codigo_minutos: int = 15
+    ventana_primera_toma_horas: int = 24
+    tomas_para_alerta: int = 3
+
+    # Revisión automática de tomas vencidas
+    revision_automatica: bool = True
+    revision_segundos: int = 300
+
+    # Ruta del JSON de la cuenta de servicio de Firebase (vacío = avisos en consola)
+    firebase_credenciales: str | None = None
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def validar_secreto(cls, v: str) -> str:
+        if len(v) < 32:
+            raise ValueError("JWT_SECRET debe tener al menos 32 caracteres")
+        return v
+
+
+settings = Settings()

@@ -1,0 +1,23 @@
+# Entorno de Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Configuración con claves (solo existe en cada computadora o servidor)
+.env
+.env.*
+!.env.example
+medicos.json
+firebase-credenciales.json
+*-firebase-adminsdk-*.json
+certs/
+
+# Base de datos local de desarrollo
+*.db
+*.db-journal
+
+# Editores
+.vscode/
+.idea/
