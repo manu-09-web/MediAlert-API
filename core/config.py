@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     intervalos_horas: list[int] = [4, 6, 8, 12, 24]
     max_duracion_dias: int = 90
     codigo_minutos: int = 15
+    max_intentos_codigo: int = 5
+    ventana_intentos_minutos: int = 15
     ventana_primera_toma_horas: int = 24
     tomas_para_alerta: int = 3
 
@@ -27,8 +29,14 @@ class Settings(BaseSettings):
     revision_automatica: bool = True
     revision_segundos: int = 300
 
-    # Ruta del JSON de la cuenta de servicio de Firebase (vacío = avisos en consola)
+    # Cuenta de servicio de Firebase: ruta al JSON o su contenido. Vacío = avisos en consola
     firebase_credenciales: str | None = None
+    firebase_credenciales_json: str | None = None
+
+    # Datos que muestra la pantalla Contáctame (correo, teléfono y WhatsApp)
+    contacto_email: str = "contacto@medialert.app"
+    contacto_telefono: str = "+529610000000"
+    contacto_whatsapp: str = "+529610000000"
 
     @field_validator("jwt_secret")
     @classmethod

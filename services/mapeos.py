@@ -3,7 +3,7 @@
 from models import EstadoToma, Receta, Toma, Vinculo
 from schemas.base import PersonaResumen
 from schemas.receta import ConteoTomas, RecetaDetalle, RecetaSalida, TomaSalida
-from schemas.vinculacion import MedicoVinculadoSalida
+from schemas.vinculacion import MedicoVinculadoSalida, TratamientoResumen
 from services import reglas
 
 
@@ -70,10 +70,14 @@ def receta_detalle(receta: Receta) -> RecetaDetalle:
     return RecetaDetalle(**_datos_receta(receta), tomas=[toma_salida(t) for t in receta.tomas])
 
 
-def medico_vinculado(vinculo: Vinculo) -> MedicoVinculadoSalida:
+def medico_vinculado(vinculo: Vinculo, activas: list[Receta] | None = None) -> MedicoVinculadoSalida:
     return MedicoVinculadoSalida(
         id=vinculo.medico.id,
         nombre=vinculo.medico.nombre,
         email=vinculo.medico.email,
         vinculado_en=vinculo.vinculado_en,
+        tratamientos_activos=[
+            TratamientoResumen(id=r.id, medicamento=r.medicamento, dosis=r.dosis, estado=r.estado)
+            for r in activas or []
+        ],
     )

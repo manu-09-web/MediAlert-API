@@ -11,6 +11,7 @@ from models.receta import (
     TipoEvento,
     Toma,
 )
+from models.contacto import IntentoVinculacion, MensajeContacto
 from models.usuario import Dispositivo, Rol, SesionRefresh, Usuario
 from models.vinculo import CodigoVinculacion, Vinculo
 
@@ -24,6 +25,8 @@ __all__ = [
     "EstadoReceta",
     "EstadoToma",
     "EventoToma",
+    "IntentoVinculacion",
+    "MensajeContacto",
     "Receta",
     "ResultadoEvento",
     "Rol",

@@ -25,8 +25,16 @@ class CanjearEntrada(Esquema):
         return v
 
 
+class TratamientoResumen(Esquema):
+    id: str
+    medicamento: str
+    dosis: str
+    estado: str
+
+
 class MedicoVinculadoSalida(Esquema):
     id: str
     nombre: str
     email: str
     vinculado_en: datetime
+    tratamientos_activos: list[TratamientoResumen] = []

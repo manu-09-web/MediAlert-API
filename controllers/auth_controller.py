@@ -45,8 +45,10 @@ def cerrar_sesion(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/me", response_model=UsuarioSalida)
+@router.get("/users/me", response_model=UsuarioSalida)
+@router.get("/me", response_model=UsuarioSalida, include_in_schema=False)
 def perfil(usuario: Usuario = Depends(usuario_actual)):
+    """Perfil y rol del usuario de la sesión. `/me` queda como alias."""
     return usuario
 
 

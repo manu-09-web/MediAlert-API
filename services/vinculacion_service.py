@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 from core import reloj
 from core.config import settings
 from core.errors import ApiError, conflicto
-from models import CodigoVinculacion, Usuario, Vinculo
+from models import ACTIVAS, CodigoVinculacion, Usuario, Vinculo
+from repositories.contacto_repository import IntentoRepository
+from repositories.receta_repository import RecetaRepository
 from repositories.vinculo_repository import VinculoRepository
 from schemas.vinculacion import CanjearEntrada, CodigoSalida, MedicoVinculadoSalida
 from services.mapeos import medico_vinculado
@@ -17,6 +19,8 @@ class VinculacionService:
     def __init__(self, db: Session, avisos: AvisoService):
         self.db = db
         self.vinculos = VinculoRepository(db)
+        self.recetas = RecetaRepository(db)
+        self.intentos = IntentoRepository(db)
         self.avisos = avisos
 
     def generar_codigo(self, medico: Usuario) -> CodigoSalida:
@@ -45,17 +49,34 @@ class VinculacionService:
 
     def canjear(self, paciente: Usuario, datos: CanjearEntrada) -> MedicoVinculadoSalida:
         ahora = reloj.ahora()
+        # Con 10,000 combinaciones, se limitan los intentos fallidos para evitar adivinar códigos
+        ventana = ahora - timedelta(minutes=settings.ventana_intentos_minutos)
+        if self.intentos.fallidos_desde(paciente.id, ventana) >= settings.max_intentos_codigo:
+            raise ApiError(
+                429,
+                "DEMASIADOS_INTENTOS",
+                f"Demasiados códigos incorrectos. Espera {settings.ventana_intentos_minutos} minutos",
+            )
+
         codigo = self.vinculos.codigo_vigente(datos.codigo, ahora)
         if codigo is None:
+            self.intentos.registrar(paciente.id, exitoso=False)
+            self.db.commit()
             raise ApiError(400, "CODIGO_INVALIDO", "El código no es válido o ya expiró")
         if self.vinculos.buscar(codigo.medico_id, paciente.id):
             raise conflicto("YA_VINCULADO", "Ya estás vinculado con este médico")
+
         codigo.usado_por = paciente.id
         codigo.usado_en = ahora
+        self.intentos.registrar(paciente.id, exitoso=True)
         vinculo = self.vinculos.agregar(Vinculo(medico_id=codigo.medico_id, paciente_id=paciente.id))
         self.db.commit()
         self.avisos.avisar(codigo.medico_id, TipoAviso.PACIENTE_VINCULADO, paciente.id)
         return medico_vinculado(vinculo)
 
     def medicos_de(self, paciente: Usuario) -> list[MedicoVinculadoSalida]:
-        return [medico_vinculado(v) for v in self.vinculos.de_paciente(paciente.id)]
+        """Médicos vinculados con los tratamientos que cada uno tiene activos con el paciente."""
+        return [
+            medico_vinculado(v, self.recetas.listar(paciente.id, ACTIVAS, medico_id=v.medico_id))
+            for v in self.vinculos.de_paciente(paciente.id)
+        ]
