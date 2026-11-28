@@ -1,5 +1,6 @@
 """Avisos push. NotificadorFactory elige Firebase o la consola según la configuración."""
 
+import json
 import logging
 from abc import ABC, abstractmethod
 from enum import StrEnum
@@ -20,6 +21,15 @@ class TipoAviso(StrEnum):
     ALERTA_CUMPLIMIENTO = "ALERTA_CUMPLIMIENTO"
 
 
+# Textos genéricos: nunca incluyen nombres de medicamentos (privacidad en pantalla de bloqueo)
+TEXTOS = {
+    TipoAviso.RECETA_NUEVA: ("Nueva receta", "Tu médico te envió una receta nueva"),
+    TipoAviso.RECETA_CANCELADA: ("Receta cancelada", "Tu médico canceló una de tus recetas"),
+    TipoAviso.PACIENTE_VINCULADO: ("Nuevo paciente", "Un paciente se vinculó contigo"),
+    TipoAviso.ALERTA_CUMPLIMIENTO: ("Alerta de seguimiento", "Un paciente perdió varias tomas seguidas"),
+}
+
+
 class Notificador(ABC):
     @abstractmethod
     def enviar(self, tokens: list[str], tipo: TipoAviso, entidad_id: str) -> list[str]:
@@ -37,21 +47,23 @@ class ConsolaNotificador(Notificador):
 class FirebaseNotificador(Notificador):
     """Envía mensajes de datos de alta prioridad. No incluye datos de salud, solo tipo e id."""
 
-    def __init__(self, ruta_credenciales: str):
+    def __init__(self, credencial: str | dict):
+        """`credencial` es la ruta al JSON de la cuenta de servicio o su contenido ya leído."""
         import firebase_admin
         from firebase_admin import credentials
 
         try:
             self.app = firebase_admin.get_app("medialert")
         except ValueError:
-            self.app = firebase_admin.initialize_app(credentials.Certificate(ruta_credenciales), name="medialert")
+            self.app = firebase_admin.initialize_app(credentials.Certificate(credencial), name="medialert")
 
     def enviar(self, tokens: list[str], tipo: TipoAviso, entidad_id: str) -> list[str]:
         from firebase_admin import messaging
 
+        titulo, cuerpo = TEXTOS[tipo]
         mensaje = messaging.MulticastMessage(
             tokens=tokens,
-            data={"tipo": str(tipo), "entidadId": entidad_id},
+            data={"tipo": str(tipo), "entidadId": entidad_id, "titulo": titulo, "cuerpo": cuerpo},
             android=messaging.AndroidConfig(priority="high"),
         )
         respuesta = messaging.send_each_for_multicast(mensaje, app=self.app)
@@ -65,15 +77,20 @@ class FirebaseNotificador(Notificador):
 
 class NotificadorFactory:
     @staticmethod
-    def crear(ruta_credenciales: str | None) -> Notificador:
-        if ruta_credenciales:
-            return FirebaseNotificador(ruta_credenciales)
+    def crear(ruta: str | None = None, contenido_json: str | None = None) -> Notificador:
+        if contenido_json:
+            log.info("Avisos push: Firebase (credencial desde variable de entorno)")
+            return FirebaseNotificador(json.loads(contenido_json))
+        if ruta:
+            log.info("Avisos push: Firebase (credencial desde %s)", ruta)
+            return FirebaseNotificador(ruta)
+        log.warning("Avisos push: solo consola, falta la credencial de Firebase")
         return ConsolaNotificador()
 
 
 @lru_cache
 def obtener_notificador() -> Notificador:
-    return NotificadorFactory.crear(settings.firebase_credenciales)
+    return NotificadorFactory.crear(settings.firebase_credenciales, settings.firebase_credenciales_json)
 
 
 class AvisoService:

@@ -4,6 +4,11 @@ API REST de **MediAlert**, la app Android para que el médico recete, el pacient
 
 Hecha con **FastAPI + SQLAlchemy**. En desarrollo usa **SQLite** y en producción se conecta a **PostgreSQL en AWS** cambiando solo `DATABASE_URL`.
 
+- **URL de la API:** `https://<DOMINIO>/api/v1/` (se completa al desplegar)
+- **Documentación Swagger:** `https://<DOMINIO>/docs`
+- **Despliegue en AWS:** ver [DEPLOY.md](DEPLOY.md)
+- **Diagrama de la base de datos:** [docs/medialert.dbml](docs/medialert.dbml), para pegar en dbdiagram.io
+
 ## Estructura
 
 ```text
@@ -64,7 +69,9 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | POST | `/auth/login` | Público | Iniciar sesión | `rol` opcional (`MEDICO` o `PACIENTE`); si no coincide responde `403 ROL_INCORRECTO` |
 | POST | `/auth/refresh` | Público | — | Renueva la sesión; el refresh token anterior deja de servir |
 | POST | `/auth/logout` | Autenticado | Cerrar sesión | Revoca la sesión y quita el dispositivo |
-| GET | `/me` | Autenticado | — | Perfil y rol |
+| GET | `/users/me` | Autenticado | — | Perfil y rol (`/me` funciona como alias) |
+| GET | `/contact` | Público | Contáctame | Correo, teléfono y WhatsApp para abrir con Intents |
+| POST | `/contact` | Público | Contáctame | Envía el formulario; si hay sesión, lo asocia al usuario |
 | PUT | `/me/devices/{installationId}` | Autenticado | Permisos | Registra el token de Firebase (`fcmToken`) |
 | DELETE | `/me/devices/{installationId}` | Autenticado | — | Quita el dispositivo |
 | POST | `/doctor/link-codes` | Médico | Vincular paciente | Genera `MED-0000`, válido 15 minutos y de un solo uso |
@@ -76,8 +83,8 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | POST | `/doctor/prescriptions/{id}/cancel` | Médico | Detalle paciente | Cancela la receta y sus tomas pendientes |
 | GET | `/doctor/alerts?sinLeer=true` | Médico | Panel médico | Alertas por tomas perdidas |
 | POST | `/doctor/alerts/{id}/read` | Médico | — | Marca una alerta como leída |
-| POST | `/patient/link-codes/redeem` | Paciente | Vincular médico | Canjea el código; acepta `MED-8492` o solo `8492` |
-| GET | `/patient/doctors` | Paciente | Vincular médico | Médicos vinculados |
+| POST | `/patient/link-codes/redeem` | Paciente | Vincular médico | Canjea el código; acepta `MED-8492` o solo `8492`. Tras 5 fallos en 15 minutos responde `429 DEMASIADOS_INTENTOS` |
+| GET | `/patient/doctors` | Paciente | Mis médicos | Médicos vinculados con sus `tratamientosActivos` |
 | GET | `/patient/prescriptions?estado=activas\|historial\|todas` | Paciente | Mis recetas, Historial | Recetas con su conteo de tomas |
 | GET | `/patient/prescriptions/{id}` | Paciente | Iniciar tratamiento | Receta con sus tomas |
 | POST | `/patient/prescriptions/{id}/start` | Paciente | Iniciar tratamiento | Genera las tomas a partir de `primeraToma` |
@@ -145,8 +152,10 @@ Cumplimiento = tomadas / (tomadas + omitidas + perdidas) × 100. Es `null` mient
 Si `FIREBASE_CREDENCIALES` está vacío, los avisos solo se escriben en la consola. Con la ruta al JSON de la cuenta de servicio, se envían por Firebase como **mensajes de datos** de alta prioridad, sin nombres de medicamentos:
 
 ```json
-{ "tipo": "RECETA_NUEVA", "entidadId": "<id de la receta>" }
+{ "tipo": "RECETA_NUEVA", "entidadId": "<id de la receta>", "titulo": "Nueva receta", "cuerpo": "Tu médico te envió una receta nueva" }
 ```
+
+La app arma la notificación con `titulo` y `cuerpo`, y usa `tipo` y `entidadId` para abrir la pantalla correcta al tocarla.
 
 | `tipo` | Destino | La app debería |
 | --- | --- | --- |
@@ -164,14 +173,15 @@ Si `FIREBASE_CREDENCIALES` está vacío, los avisos solo se escriben en la conso
 | `MAX_POSPOSICIONES` | 3 | Veces que se puede posponer una toma |
 | `INTERVALOS_HORAS` | `[4,6,8,12,24]` | Intervalos permitidos |
 | `CODIGO_MINUTOS` | 15 | Vigencia del código de vinculación |
+| `MAX_INTENTOS_CODIGO` | 5 | Códigos incorrectos permitidos en la ventana de intentos |
+| `VENTANA_INTENTOS_MINUTOS` | 15 | Ventana en la que se cuentan los intentos fallidos |
 | `VENTANA_PRIMERA_TOMA_HORAS` | 24 | Hasta cuándo se puede programar la primera toma |
 | `TOMAS_PARA_ALERTA` | 3 | Tomas perdidas seguidas que generan alerta |
 
 La revisión de tomas perdidas corre dentro de la API cada `REVISION_SEGUNDOS`. Si se despliega con varios procesos, pon `REVISION_AUTOMATICA=false` y ejecuta `python -m jobs.revisar_tomas` con cron.
 
-## Pendiente para producción
+## Producción
 
-- Instalar `psycopg[binary]` y apuntar `DATABASE_URL` a RDS.
-- Agregar migraciones con Alembic. Por ahora las tablas se crean al arrancar.
-- Limitar intentos de canje de códigos, porque hay 10,000 combinaciones posibles.
-- Publicar con HTTPS detrás de Nginx.
+El despliegue usa Docker, Caddy para HTTPS y RDS para PostgreSQL. Los pasos están en [DEPLOY.md](DEPLOY.md).
+
+Las tablas se crean al arrancar la API. Si después se cambian columnas de una tabla existente, habrá que migrarla a mano o agregar Alembic.

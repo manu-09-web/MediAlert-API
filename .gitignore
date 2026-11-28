@@ -10,6 +10,7 @@ __pycache__/
 .env.*
 !.env.example
 medicos.json
+secrets/
 firebase-credenciales.json
 *-firebase-adminsdk-*.json
 certs/

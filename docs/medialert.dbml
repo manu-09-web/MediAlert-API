@@ -1,0 +1,234 @@
+// MediAlert: base de datos generada desde los modelos de la API
+// Pega este archivo en https://dbdiagram.io/d
+
+Enum rol_usuario {
+  MEDICO
+  PACIENTE
+}
+
+Enum estado_receta {
+  POR_INICIAR
+  EN_CURSO
+  FINALIZADA
+  CANCELADA
+}
+
+Enum estado_toma {
+  PENDIENTE
+  TOMADA
+  OMITIDA
+  PERDIDA
+  CANCELADA
+}
+
+Enum tipo_evento {
+  TOMAR
+  POSPONER
+  OMITIR
+}
+
+Enum resultado_evento {
+  APLICADO
+  DUPLICADO
+  RECHAZADO
+}
+
+Table usuarios {
+  id varchar(36) [pk]
+  nombre varchar(80) [not null]
+  email varchar(120) [unique, not null]
+  password_hash varchar(255) [not null]
+  rol rol_usuario [not null]
+  creado_en timestamptz [not null]
+
+  Note: 'Médicos y pacientes. Los médicos se precargan; el registro público solo crea pacientes.'
+}
+
+Table sesiones {
+  id varchar(36) [pk]
+  usuario_id varchar(36) [not null]
+  token_hash varchar(64) [unique, not null]
+  expira_en timestamptz [not null]
+  revocada_en timestamptz
+  creada_en timestamptz [not null]
+
+  Indexes {
+    usuario_id
+  }
+
+  Note: 'Refresh tokens. Solo se guarda el hash SHA-256.'
+}
+
+Table dispositivos {
+  installation_id varchar(100) [pk]
+  usuario_id varchar(36) [not null]
+  fcm_token varchar(512) [not null]
+  actualizado_en timestamptz [not null]
+
+  Indexes {
+    usuario_id
+  }
+
+  Note: 'Celulares que reciben avisos push de Firebase.'
+}
+
+Table vinculos {
+  medico_id varchar(36)
+  paciente_id varchar(36)
+  vinculado_en timestamptz [not null]
+
+  Indexes {
+    (medico_id, paciente_id) [pk]
+  }
+
+  Note: 'Relación médico-paciente creada al canjear un código.'
+}
+
+Table codigos_vinculacion {
+  id varchar(36) [pk]
+  codigo varchar(12) [not null]
+  medico_id varchar(36) [not null]
+  expira_en timestamptz [not null]
+  usado_por varchar(36)
+  usado_en timestamptz
+
+  Indexes {
+    codigo
+    medico_id
+  }
+
+  Note: 'Códigos MED-0000 de un solo uso, vigentes 15 minutos.'
+}
+
+Table recetas {
+  id varchar(36) [pk]
+  medico_id varchar(36) [not null]
+  paciente_id varchar(36) [not null]
+  medicamento varchar(120) [not null]
+  dosis varchar(120) [not null]
+  intervalo_horas int [not null]
+  duracion_dias int [not null]
+  indicaciones varchar(500)
+  estado estado_receta [not null, default: 'POR_INICIAR']
+  creada_en timestamptz [not null]
+  iniciada_en timestamptz
+  primera_toma timestamptz
+  finaliza_en timestamptz [note: 'hora de la última toma programada']
+  finalizada_en timestamptz
+  cancelada_en timestamptz
+  racha_alertada boolean [not null, default: false, note: 'true mientras dure una racha ya alertada']
+  actualizada_en timestamptz [not null]
+
+  Indexes {
+    actualizada_en
+    medico_id
+    paciente_id
+  }
+
+  Note: 'Receta emitida por el médico. Las tomas se generan al iniciar el tratamiento.'
+}
+
+Table tomas {
+  id varchar(36) [pk]
+  receta_id varchar(36) [not null]
+  programada_en timestamptz [not null]
+  estado estado_toma [not null, default: 'PENDIENTE']
+  tomada_en timestamptz [note: 'hora real en que el paciente la tomó']
+  respondida_en timestamptz
+  posposiciones int [not null, default: 0]
+  pospuesta_hasta timestamptz [note: 'siguiente recordatorio al posponer']
+  actualizada_en timestamptz [not null]
+
+  Indexes {
+    (receta_id, programada_en) [unique, name: 'uq_toma_receta_hora']
+    actualizada_en
+    (estado, programada_en) [type: btree, name: 'ix_tomas_estado_programada']
+    receta_id
+  }
+
+  Note: 'Cada dosis programada. Se marca PERDIDA 2 horas después sin respuesta.'
+}
+
+Table eventos_toma {
+  id varchar(36) [pk]
+  toma_id varchar(36)
+  paciente_id varchar(36) [not null]
+  tipo tipo_evento [not null]
+  ocurrido_en timestamptz [not null]
+  recibido_en timestamptz [not null]
+  resultado resultado_evento [not null]
+  motivo varchar(40) [note: 'causa del rechazo, si lo hubo']
+
+  Indexes {
+    toma_id
+  }
+
+  Note: 'Respuestas del celular (Tomar, Posponer, Omitir). El id lo genera la app para evitar duplicados.'
+}
+
+Table alertas {
+  id varchar(36) [pk]
+  medico_id varchar(36) [not null]
+  paciente_id varchar(36) [not null]
+  receta_id varchar(36) [not null]
+  ultima_toma_id varchar(36) [unique, not null, note: 'toma que completó la racha']
+  perdidas int [not null]
+  creada_en timestamptz [not null]
+  leida_en timestamptz
+
+  Indexes {
+    medico_id
+  }
+
+  Note: 'Aviso al médico por 3 tomas perdidas seguidas. Una por racha.'
+}
+
+Table mensajes_contacto {
+  id varchar(36) [pk]
+  usuario_id varchar(36)
+  nombre varchar(80) [not null]
+  email varchar(120) [not null]
+  telefono varchar(20)
+  asunto varchar(120) [not null]
+  mensaje varchar(2000) [not null]
+  creado_en timestamptz [not null]
+
+  Indexes {
+    usuario_id
+  }
+
+  Note: 'Formularios enviados desde la pantalla Contáctame.'
+}
+
+Table intentos_vinculacion {
+  id varchar(36) [pk]
+  paciente_id varchar(36) [not null]
+  exitoso boolean [not null, default: false]
+  creado_en timestamptz [not null]
+
+  Indexes {
+    creado_en
+    paciente_id
+  }
+
+  Note: 'Canjes de código; limita a 5 intentos fallidos cada 15 minutos.'
+}
+
+// Relaciones
+Ref: sesiones.usuario_id > usuarios.id [delete: cascade]
+Ref: dispositivos.usuario_id > usuarios.id [delete: cascade]
+Ref: vinculos.medico_id > usuarios.id [delete: cascade]
+Ref: vinculos.paciente_id > usuarios.id [delete: cascade]
+Ref: codigos_vinculacion.medico_id > usuarios.id [delete: cascade]
+Ref: codigos_vinculacion.usado_por > usuarios.id [delete: set null]
+Ref: recetas.medico_id > usuarios.id
+Ref: recetas.paciente_id > usuarios.id
+Ref: tomas.receta_id > recetas.id [delete: cascade]
+Ref: eventos_toma.toma_id > tomas.id [delete: set null]
+Ref: eventos_toma.paciente_id > usuarios.id [delete: cascade]
+Ref: alertas.medico_id > usuarios.id [delete: cascade]
+Ref: alertas.paciente_id > usuarios.id [delete: cascade]
+Ref: alertas.receta_id > recetas.id [delete: cascade]
+Ref: alertas.ultima_toma_id > tomas.id [delete: cascade]
+Ref: mensajes_contacto.usuario_id > usuarios.id [delete: set null]
+Ref: intentos_vinculacion.paciente_id > usuarios.id [delete: cascade]
