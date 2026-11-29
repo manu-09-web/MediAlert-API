@@ -85,9 +85,6 @@ DATABASE_URL=postgresql+psycopg://medialert:<contraseña>@<endpoint-de-rds>:5432
 JWT_SECRET=<clave aleatoria de 48 caracteres o más>
 FIREBASE_CREDENCIALES=secrets/firebase.json
 DOMINIO=3-15-20-1.sslip.io
-CONTACTO_EMAIL=<correo del equipo>
-CONTACTO_TELEFONO=<teléfono del equipo>
-CONTACTO_WHATSAPP=<WhatsApp del equipo>
 ```
 
 Para generar `JWT_SECRET`:
@@ -96,21 +93,26 @@ Para generar `JWT_SECRET`:
 openssl rand -base64 48
 ```
 
-Sube la cuenta de servicio de Firebase desde tu computadora (Firebase → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada):
+Crea la carpeta para la cuenta de servicio de Firebase:
+
+```bash
+mkdir -p secrets
+```
+
+Desde **tu computadora**, sube la cuenta de servicio (Firebase → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada):
 
 ```bash
 scp -i medialert.pem firebase.json ubuntu@<ip-elastica>:~/MediAlert-API/secrets/firebase.json
 ```
 
-Arranca la API:
+De vuelta en el servidor, arranca la API:
 
 ```bash
-mkdir -p secrets
 docker compose up -d --build
 docker compose logs -f api
 ```
 
-Carga los médicos precargados. El archivo `medicos.json` no está en git; créalo en el servidor a partir de `medicos.example.json`:
+Carga los médicos precargados. El archivo `medicos.json` no está en git; créalo en el servidor a partir de `medicos.example.json`. Pon una contraseña real a cada médico y su `telefono`, que la app usa para Llamar y WhatsApp en Contactar médico:
 
 ```bash
 cp medicos.example.json medicos.json && nano medicos.json
