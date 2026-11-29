@@ -2,7 +2,7 @@
 
 API REST de **MediAlert**, la app Android para que el médico recete, el paciente reciba recordatorios de cada toma y el médico dé seguimiento al cumplimiento.
 
-Hecha con **FastAPI + SQLAlchemy**. En desarrollo usa **SQLite** y en producción se conecta a **PostgreSQL en AWS** cambiando solo `DATABASE_URL`.
+Hecha con **FastAPI + SQLAlchemy**. En desarrollo usa **SQLite** y en producción usa **PostgreSQL** en el mismo servidor EC2 de AWS, cambiando solo `DATABASE_URL`.
 
 - **URL de la API:** `https://<DOMINIO>/api/v1/` (se completa al desplegar)
 - **Documentación Swagger:** `https://<DOMINIO>/docs`
@@ -217,7 +217,7 @@ La revisión de tomas perdidas corre dentro de la API cada `REVISION_SEGUNDOS`. 
 
 ## Producción
 
-El despliegue usa Docker, Caddy para HTTPS y RDS para PostgreSQL. Los pasos están en [DEPLOY.md](DEPLOY.md).
+El despliegue usa una instancia EC2 con Docker: la API, PostgreSQL y Caddy para HTTPS. Los pasos están en [DEPLOY.md](DEPLOY.md).
 
 El teléfono del médico se carga con `telefono` en `medicos.json`.
 

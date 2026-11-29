@@ -1,50 +1,33 @@
 # Despliegue en AWS
 
-La API corre en **EC2** con Docker. **Caddy** obtiene el certificado HTTPS automáticamente y la base de datos vive en **Amazon RDS (PostgreSQL)**.
+Todo corre en **una sola instancia EC2** con Docker: la API de FastAPI, la base de datos **PostgreSQL** y **Caddy**, que obtiene el certificado HTTPS automáticamente.
 
 ```text
-App Android ──HTTPS──▶ EC2: Caddy (443) ──▶ API FastAPI (8000) ──▶ RDS PostgreSQL (5432)
-                                                  └──▶ Firebase Cloud Messaging
+App Android ──HTTPS──▶ EC2 ┬─ Caddy (443) ──▶ API FastAPI (8000) ──▶ PostgreSQL (5432, solo interno)
+                           │                        └──▶ Firebase Cloud Messaging
+                           └─ Volumen db_data: los datos de PostgreSQL
 ```
+
+PostgreSQL no se expone a internet: solo la API puede conectarse, por la red interna de Docker.
 
 Al elegir tamaños en AWS, usa siempre las opciones marcadas como **capa gratuita** (*Free tier*).
 
-## 1. Base de datos en RDS
+## 1. Crear la instancia EC2
 
-1. Abre **RDS → Crear base de datos**.
-2. Elige **Creación estándar → PostgreSQL** y la plantilla **Capa gratuita**.
-3. Configura:
-   - Identificador: `medialert-db`
-   - Usuario maestro: `medialert`
-   - Contraseña: genera una y guárdala
-   - Clase: la que marque la capa gratuita (por ejemplo `db.t4g.micro`)
-   - Almacenamiento: 20 GB
-   - **Acceso público: No**
-4. En **Configuración adicional → Nombre de base de datos inicial**, escribe `medialert`.
-5. Crea la base y espera a que diga **Disponible**. Copia su **punto de enlace** (*endpoint*).
-
-## 2. Servidor EC2
-
-1. Abre **EC2 → Lanzar instancia**.
-   - Nombre: `medialert-api`
+1. En la consola de AWS, elige la región (arriba a la derecha), por ejemplo **us-east-1 (Norte de Virginia)**, y abre **EC2 → Lanzar instancia**.
+   - Nombre: `medialert`
    - Imagen: **Ubuntu Server 24.04 LTS**
-   - Tipo: el que marque la capa gratuita
-   - Par de claves: crea uno y guarda el archivo `.pem`
-2. En **Configuración de red → Grupo de seguridad**, permite:
-   - SSH (22) solo desde **Mi IP**
-   - HTTP (80) desde cualquier lugar
-   - HTTPS (443) desde cualquier lugar
-3. Lanza la instancia.
-4. En **EC2 → Direcciones IP elásticas**, asigna una y asóciala a la instancia, para que la IP no cambie al reiniciar.
+   - Tipo: el que marque la capa gratuita (`t2.micro` o `t3.micro`)
+   - Par de claves: **Crear nuevo par de claves** → nombre `medialert`, tipo RSA, formato `.pem`. Guarda el archivo; no se puede volver a descargar.
+2. En **Configuración de red → Editar**, en el grupo de seguridad permite:
+   - SSH (22) con origen **Mi IP**
+   - HTTP (80) con origen **Cualquier lugar**
+   - HTTPS (443) con origen **Cualquier lugar**
+3. En **Configurar almacenamiento**, pon **20 GiB** (gp3).
+4. Lanza la instancia.
+5. En **EC2 → Direcciones IP elásticas → Asignar**, y luego **Acciones → Asociar** con la instancia `medialert`. Así la IP no cambia al reiniciar.
 
-## 3. Conectar EC2 con RDS
-
-1. En RDS, abre `medialert-db` → **Conectividad y seguridad** → su grupo de seguridad.
-2. Agrega una regla de entrada: **PostgreSQL (5432)**, con origen el **grupo de seguridad de la instancia EC2**.
-
-Así, solo la API puede conectarse a la base de datos.
-
-## 4. Dominio para HTTPS
+## 2. Dominio para HTTPS
 
 Let's Encrypt necesita un nombre de dominio. Sin comprar uno, usa **sslip.io** con tu IP elástica, cambiando los puntos por guiones:
 
@@ -54,66 +37,71 @@ IP 3.15.20.1  →  DOMINIO=3-15-20-1.sslip.io
 
 Si el certificado falla por límite de solicitudes, crea un subdominio gratuito en duckdns.org que apunte a la misma IP.
 
-## 5. Instalar y arrancar
+## 3. Conectarse e instalar Docker
 
-Conéctate a la instancia:
+Desde PowerShell en tu computadora, en la carpeta donde guardaste `medialert.pem`:
 
 ```bash
 ssh -i medialert.pem ubuntu@<ip-elastica>
 ```
 
-Instala Docker:
+Si Windows dice que los permisos del `.pem` son demasiado abiertos, ejecuta primero en PowerShell:
 
 ```bash
+icacls medialert.pem /inheritance:r /grant:r "$($env:USERNAME):(R)"
+```
+
+Ya en el servidor, agrega 2 GB de memoria de intercambio (la instancia gratuita tiene 1 GB y la construcción de la imagen puede quedarse sin memoria) e instala Docker:
+
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker ubuntu && exit
 ```
 
-Vuelve a conectarte y clona el repositorio. Como es privado, GitHub pedirá un **token personal** en lugar de la contraseña. Créalo en GitHub → Settings → Developer settings → Fine-grained tokens, con permiso de solo lectura sobre este repo.
+## 4. Descargar el proyecto y configurarlo
+
+Vuelve a conectarte con `ssh` y clona el repositorio. Como es privado, GitHub pedirá tu usuario y un **token personal** en lugar de la contraseña. Créalo en GitHub → Settings → Developer settings → Fine-grained tokens, con acceso solo a `MediAlert-API` y permiso **Contents: Read-only**.
 
 ```bash
 git clone https://github.com/manu-09-web/MediAlert-API.git
 cd MediAlert-API
 cp .env.example .env
-nano .env
+mkdir -p secrets
 ```
 
-Valores que debes cambiar en `.env`:
+Genera dos claves aleatorias y cópialas:
 
 ```bash
-DATABASE_URL=postgresql+psycopg://medialert:<contraseña>@<endpoint-de-rds>:5432/medialert?sslmode=require
-JWT_SECRET=<clave aleatoria de 48 caracteres o más>
-FIREBASE_CREDENCIALES=secrets/firebase.json
+openssl rand -hex 24   # para POSTGRES_PASSWORD
+openssl rand -hex 32   # para JWT_SECRET
+```
+
+Edita `.env` con `nano .env` y cambia estos valores:
+
+```bash
+POSTGRES_PASSWORD=<primera clave>
+JWT_SECRET=<segunda clave>
 DOMINIO=3-15-20-1.sslip.io
 CONTACTO_EMAIL=<correo del equipo>
 CONTACTO_TELEFONO=<teléfono del equipo>
 CONTACTO_WHATSAPP=<WhatsApp del equipo>
 ```
 
-Para generar `JWT_SECRET`:
+No cambies `DATABASE_URL`: en el servidor, `docker-compose.yml` la arma con `POSTGRES_PASSWORD` para conectarse al contenedor `db`. Guarda con `Ctrl+O`, `Enter` y sal con `Ctrl+X`.
 
-```bash
-openssl rand -base64 48
-```
-
-Crea la carpeta para la cuenta de servicio de Firebase:
-
-```bash
-mkdir -p secrets
-```
-
-Desde **tu computadora**, sube la cuenta de servicio (Firebase → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada):
-
-```bash
-scp -i medialert.pem firebase.json ubuntu@<ip-elastica>:~/MediAlert-API/secrets/firebase.json
-```
-
-De vuelta en el servidor, arranca la API:
+## 5. Arrancar
 
 ```bash
 docker compose up -d --build
+docker compose ps
 docker compose logs -f api
 ```
+
+Los tres servicios (`db`, `api` y `caddy`) deben aparecer como `running`; `db` y `api` además como `healthy`. Sal de los logs con `Ctrl+C`.
 
 Carga los médicos precargados. El archivo `medicos.json` no está en git; créalo en el servidor a partir de `medicos.example.json`. Pon una contraseña real a cada médico y su `telefono`, que la app usa para Llamar y WhatsApp en Contactar médico:
 
@@ -128,6 +116,27 @@ rm medicos.json
 - `https://<DOMINIO>/health` responde `{"estado":"ok"}`.
 - `https://<DOMINIO>/docs` muestra Swagger.
 - En la app, la URL base es `https://<DOMINIO>/api/v1/`.
+- Pon esa URL en el README de la API y en el de la app.
+
+## 7. Avisos push con Firebase
+
+Mientras `FIREBASE_CREDENCIALES` esté vacío, la API funciona y los avisos solo se escriben en el log. Para enviarlos de verdad:
+
+1. En Firebase → Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Se descarga un JSON; renómbralo `firebase.json`.
+2. Desde **tu computadora**, súbelo al servidor:
+
+   ```bash
+   scp -i medialert.pem firebase.json ubuntu@<ip-elastica>:~/MediAlert-API/secrets/firebase.json
+   ```
+
+3. En el servidor, pon `FIREBASE_CREDENCIALES=secrets/firebase.json` en `.env` y reinicia:
+
+   ```bash
+   docker compose up -d
+   docker compose logs api | grep "Avisos push"
+   ```
+
+   Debe decir “Avisos push: Firebase”. Nunca subas `firebase.json` a git ni lo pongas en la app.
 
 ## Actualizar después de nuevos commits
 
@@ -137,11 +146,27 @@ git pull
 docker compose up -d --build
 ```
 
+Los datos de PostgreSQL viven en el volumen `db_data` y no se pierden al reconstruir. **No** uses `docker compose down -v`: la opción `-v` borra la base de datos.
+
+## Respaldo de la base de datos
+
+```bash
+docker compose exec -T db pg_dump -U medialert medialert > respaldo_$(date +%F).sql
+```
+
+Para restaurarlo en una base vacía:
+
+```bash
+docker compose exec -T db psql -U medialert medialert < respaldo_2026-12-01.sql
+```
+
 ## Si algo falla
 
 | Síntoma | Revisa |
 | --- | --- |
-| La API no arranca | `docker compose logs api`: casi siempre es `DATABASE_URL` o un `JWT_SECRET` de menos de 32 caracteres |
-| No conecta a la base de datos | La regla 5432 del grupo de seguridad de RDS y que exista la base `medialert` |
+| `docker compose` dice que falta una variable | Que `.env` tenga `POSTGRES_PASSWORD` y `DOMINIO` |
+| La API no arranca | `docker compose logs api`: casi siempre es un `JWT_SECRET` de menos de 32 caracteres |
+| La API no conecta a la base | `docker compose logs db`. Si cambiaste `POSTGRES_PASSWORD` después del primer arranque, la base conserva la contraseña anterior: vuelve a ponerla |
 | No hay certificado HTTPS | `docker compose logs caddy`, que los puertos 80 y 443 estén abiertos y que `DOMINIO` apunte a la IP elástica |
-| No llegan avisos push | Que exista `secrets/firebase.json` y que el log diga "Avisos push: Firebase" |
+| La construcción se detiene o el servidor se congela | Que la memoria de intercambio esté activa: `free -h` |
+| No llegan avisos push | Que exista `secrets/firebase.json` y que el log diga “Avisos push: Firebase” |

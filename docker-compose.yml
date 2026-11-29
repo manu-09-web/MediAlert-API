@@ -1,10 +1,30 @@
 services:
+  # PostgreSQL en el mismo servidor EC2. No se publica ningún puerto: solo la API lo ve
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: medialert
+      POSTGRES_DB: medialert
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en el archivo .env}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medialert -d medialert"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
       FIREBASE_CREDENCIALES: ${FIREBASE_CREDENCIALES:-}
+      DATABASE_URL: postgresql+psycopg://medialert:${POSTGRES_PASSWORD}@db:5432/medialert
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - ./secrets:/app/secrets:ro
     expose:
@@ -31,5 +51,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  db_data:
   caddy_data:
   caddy_config:
