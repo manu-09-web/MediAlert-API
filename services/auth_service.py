@@ -22,6 +22,7 @@ from schemas.auth import (
     LogoutEntrada,
     RefreshEntrada,
     RegistroEntrada,
+    PreferenciasEntrada,
     UsuarioSalida,
 )
 
@@ -106,3 +107,9 @@ class AuthService:
             expira_en_segundos=settings.access_minutos * 60,
             usuario=UsuarioSalida.model_validate(usuario),
         )
+
+    def cambiar_preferencias(self, usuario: Usuario, datos: PreferenciasEntrada) -> UsuarioSalida:
+        for campo, valor in datos.model_dump(exclude_none=True).items():
+            setattr(usuario, campo, valor)
+        self.db.commit()
+        return UsuarioSalida.model_validate(usuario)

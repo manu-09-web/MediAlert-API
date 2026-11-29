@@ -14,6 +14,7 @@ from core.security import cifrar_password
 from models import Rol, Usuario
 from repositories.usuario_repository import UsuarioRepository
 from schemas.auth import RegistroEntrada
+from schemas.contacto import ContactoEntrada
 
 
 def cargar(ruta: Path) -> None:
@@ -24,6 +25,7 @@ def cargar(ruta: Path) -> None:
         usuarios = UsuarioRepository(db)
         for dato in medicos:
             datos = RegistroEntrada(**dato)  # mismas validaciones que el registro
+            telefono = ContactoEntrada.validar_telefono(dato.get("telefono"))
             if usuarios.buscar_por_email(datos.email):
                 print(f"Ya existe: {datos.email}")
                 continue
@@ -33,6 +35,7 @@ def cargar(ruta: Path) -> None:
                     email=datos.email,
                     password_hash=cifrar_password(datos.password),
                     rol=Rol.MEDICO,
+                    telefono=telefono,
                 )
             )
             print(f"Médico creado: {datos.nombre} <{datos.email}>")

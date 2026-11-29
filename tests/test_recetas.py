@@ -28,11 +28,11 @@ def test_crear_receta_valida_datos_y_vinculo(client, medico, vinculados):
         headers=auth(medico["accessToken"]),
     )
     assert malo.status_code == 422
-    assert {d["campo"] for d in malo.json()["detalles"]} == {"medicamento", "intervaloHoras", "duracionDias"}
+    assert {d["campo"] for d in malo.json()["detalles"]} == {"medicamento", "intervaloHoras", "duracionDias", "metodoFirma"}
 
     ajeno = client.post(
         f"{API}/doctor/patients/no-existe/prescriptions",
-        json={"medicamento": "X", "dosis": "1", "intervaloHoras": 8, "duracionDias": 1},
+        json={"medicamento": "X", "dosis": "1", "intervaloHoras": 8, "duracionDias": 1, "metodoFirma": "HUELLA"},
         headers=auth(medico["accessToken"]),
     )
     assert ajeno.status_code == 404 and ajeno.json()["codigo"] == "PACIENTE_NO_ENCONTRADO"

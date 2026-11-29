@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from core import reloj
 from core.errors import no_encontrado
 from models import ACTIVAS, EstadoReceta, EstadoToma, Usuario
+from repositories.consulta_repository import ConsultaRepository
 from repositories.receta_repository import AlertaRepository, RecetaRepository
 from repositories.vinculo_repository import VinculoRepository
 from schemas.base import PersonaResumen
@@ -23,9 +24,11 @@ class SeguimientoService:
         self.vinculos = VinculoRepository(db)
         self.recetas = RecetaRepository(db)
         self.alertas = AlertaRepository(db)
+        self.consultas = ConsultaRepository(db)
 
     def pacientes(self, medico: Usuario) -> list[PacienteResumen]:
         sin_leer = Counter(a.paciente_id for a in self.alertas.de_medico(medico.id, solo_sin_leer=True))
+        consultas = Counter(c.paciente_id for c in self.consultas.de_medico(medico.id, solo_sin_leer=True))
         resumenes = []
         for vinculo in self.vinculos.de_medico(medico.id):
             paciente = vinculo.paciente
@@ -49,6 +52,7 @@ class SeguimientoService:
                         if t.estado == EstadoToma.PENDIENTE and t.posposiciones > 0
                     ),
                     alertas_sin_leer=sin_leer[paciente.id],
+                    consultas_sin_leer=consultas[paciente.id],
                 )
             )
         # Primero quienes necesitan atención
@@ -88,6 +92,7 @@ class SeguimientoService:
             paciente=PersonaResumen(id=alerta.paciente.id, nombre=alerta.paciente.nombre),
             receta_id=alerta.receta_id,
             medicamento=f"{alerta.receta.medicamento} {alerta.receta.dosis}",
+            intervalo_horas=alerta.receta.intervalo_horas,
             perdidas=alerta.perdidas,
             creada_en=alerta.creada_en,
             leida_en=alerta.leida_en,

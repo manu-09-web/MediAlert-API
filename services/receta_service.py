@@ -33,6 +33,8 @@ class RecetaService:
                 duracion_dias=datos.duracion_dias,
                 indicaciones=datos.indicaciones,
                 estado=EstadoReceta.POR_INICIAR,
+                metodo_firma=datos.metodo_firma,
+                firmada_en=reloj.ahora(),
             )
         )
         self.db.commit()

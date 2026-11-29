@@ -1,10 +1,18 @@
 from fastapi import APIRouter, Depends, Query, status
 
-from core.dependencies import medico_actual, receta_service, seguimiento_service, vinculacion_service
+from core.dependencies import (
+    consulta_service,
+    medico_actual,
+    receta_service,
+    seguimiento_service,
+    vinculacion_service,
+)
 from models import Usuario
+from schemas.consulta import ConsultaSalida
 from schemas.receta import FiltroRecetas, RecetaDetalle, RecetaEntrada, RecetaSalida
 from schemas.seguimiento import AlertaSalida, PacienteDetalle, PacienteResumen
 from schemas.vinculacion import CodigoSalida
+from services.consulta_service import ConsultaService
 from services.receta_service import RecetaService
 from services.seguimiento_service import SeguimientoService
 from services.vinculacion_service import VinculacionService
@@ -88,3 +96,22 @@ def marcar_alerta_leida(
     service: SeguimientoService = Depends(seguimiento_service),
 ):
     return service.marcar_leida(medico, alerta_id)
+
+
+@router.get("/consultations", response_model=list[ConsultaSalida])
+def consultas(
+    sin_leer: bool = Query(False, alias="sinLeer"),
+    medico: Usuario = Depends(medico_actual),
+    service: ConsultaService = Depends(consulta_service),
+):
+    """Consultas que le enviaron sus pacientes desde Contactar médico, de la más nueva a la más vieja."""
+    return service.de_medico(medico, sin_leer)
+
+
+@router.post("/consultations/{consulta_id}/read", response_model=ConsultaSalida)
+def marcar_consulta_leida(
+    consulta_id: str,
+    medico: Usuario = Depends(medico_actual),
+    service: ConsultaService = Depends(consulta_service),
+):
+    return service.marcar_leida(medico, consulta_id)

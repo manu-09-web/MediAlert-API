@@ -23,6 +23,7 @@ class PacienteResumen(Esquema):
     perdidas_seguidas: int
     tomas_pospuestas: int
     alertas_sin_leer: int
+    consultas_sin_leer: int
 
 
 class PacienteDetalle(Esquema):
@@ -39,6 +40,7 @@ class AlertaSalida(Esquema):
     paciente: PersonaResumen
     receta_id: str
     medicamento: str
+    intervalo_horas: int
     perdidas: int
     creada_en: datetime
     leida_en: datetime | None

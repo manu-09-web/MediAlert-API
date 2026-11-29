@@ -31,6 +31,11 @@ class EstadoToma(StrEnum):
 RESUELTAS = (EstadoToma.TOMADA, EstadoToma.OMITIDA, EstadoToma.PERDIDA)
 
 
+class MetodoFirma(StrEnum):
+    HUELLA = "HUELLA"
+    CREDENCIAL_DISPOSITIVO = "CREDENCIAL_DISPOSITIVO"  # PIN o patrón del celular
+
+
 class TipoEvento(StrEnum):
     TOMAR = "TOMAR"
     POSPONER = "POSPONER"
@@ -55,6 +60,9 @@ class Receta(Base):
     duracion_dias: Mapped[int] = mapped_column(Integer)
     indicaciones: Mapped[str | None] = mapped_column(String(500))
     estado: Mapped[str] = mapped_column(String(15), default=EstadoReceta.POR_INICIAR)
+    # Cómo confirmó el médico su identidad al emitir la receta
+    metodo_firma: Mapped[str] = mapped_column(String(25))
+    firmada_en: Mapped[datetime] = mapped_column(FechaUTC, default=lambda: reloj.ahora())
     creada_en: Mapped[datetime] = mapped_column(FechaUTC, default=lambda: reloj.ahora())
     iniciada_en: Mapped[datetime | None] = mapped_column(FechaUTC)
     primera_toma: Mapped[datetime | None] = mapped_column(FechaUTC)

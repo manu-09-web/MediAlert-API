@@ -8,6 +8,7 @@ from core.security import leer_access_token, no_autenticado
 from models import Rol, Usuario
 from repositories.usuario_repository import UsuarioRepository
 from services.auth_service import AuthService
+from services.consulta_service import ConsultaService
 from services.contacto_service import ContactoService
 from services.notificaciones import AvisoService, obtener_notificador
 from services.receta_service import RecetaService
@@ -44,6 +45,10 @@ def seguimiento_service(db: Session = Depends(get_db)) -> SeguimientoService:
 
 def contacto_service(db: Session = Depends(get_db)) -> ContactoService:
     return ContactoService(db)
+
+
+def consulta_service(db: Session = Depends(get_db), avisos: AvisoService = Depends(aviso_service)):
+    return ConsultaService(db, avisos)
 
 
 def usuario_opcional(

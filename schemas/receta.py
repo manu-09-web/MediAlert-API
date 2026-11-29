@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import AwareDatetime, Field, field_validator
 
 from core.config import settings
-from models import EstadoReceta, EstadoToma, ResultadoEvento, TipoEvento
+from models import EstadoReceta, EstadoToma, MetodoFirma, ResultadoEvento, TipoEvento
 from schemas.base import Esquema, PersonaResumen
 
 
@@ -23,6 +23,8 @@ class RecetaEntrada(Esquema):
     intervalo_horas: int
     duracion_dias: int
     indicaciones: str | None = None
+    # La app pide la huella (o el PIN/patrón como respaldo) antes de enviar la receta
+    metodo_firma: MetodoFirma
 
     @field_validator("medicamento")
     @classmethod
@@ -81,7 +83,10 @@ class TomaSalida(Esquema):
     tomada_en: datetime | None
     respondida_en: datetime | None
     posposiciones: int
+    max_posposiciones: int
     pospuesta_hasta: datetime | None
+    # Si no hay respuesta antes de esta hora, la toma se marca como PERDIDA
+    limite_respuesta: datetime
     actualizada_en: datetime
 
 
@@ -97,6 +102,8 @@ class RecetaSalida(Esquema):
     paciente: PersonaResumen
     conteo: ConteoTomas
     cumplimiento: int | None
+    metodo_firma: MetodoFirma
+    firmada_en: datetime
     creada_en: datetime
     iniciada_en: datetime | None
     primera_toma: datetime | None

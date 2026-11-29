@@ -36,5 +36,6 @@ class MedicoVinculadoSalida(Esquema):
     id: str
     nombre: str
     email: str
+    telefono: str | None
     vinculado_en: datetime
     tratamientos_activos: list[TratamientoResumen] = []

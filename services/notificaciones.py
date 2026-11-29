@@ -9,7 +9,7 @@ from functools import lru_cache
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from repositories.usuario_repository import DispositivoRepository
+from repositories.usuario_repository import DispositivoRepository, UsuarioRepository
 
 log = logging.getLogger("medialert.avisos")
 
@@ -19,6 +19,7 @@ class TipoAviso(StrEnum):
     RECETA_CANCELADA = "RECETA_CANCELADA"
     PACIENTE_VINCULADO = "PACIENTE_VINCULADO"
     ALERTA_CUMPLIMIENTO = "ALERTA_CUMPLIMIENTO"
+    CONSULTA_NUEVA = "CONSULTA_NUEVA"
 
 
 # Textos genéricos: nunca incluyen nombres de medicamentos (privacidad en pantalla de bloqueo)
@@ -27,6 +28,14 @@ TEXTOS = {
     TipoAviso.RECETA_CANCELADA: ("Receta cancelada", "Tu médico canceló una de tus recetas"),
     TipoAviso.PACIENTE_VINCULADO: ("Nuevo paciente", "Un paciente se vinculó contigo"),
     TipoAviso.ALERTA_CUMPLIMIENTO: ("Alerta de seguimiento", "Un paciente perdió varias tomas seguidas"),
+    TipoAviso.CONSULTA_NUEVA: ("Nueva consulta", "Un paciente te envió una consulta"),
+}
+
+# Preferencia de Mi perfil que permite cada aviso. Los avisos del paciente siempre se envían
+PREFERENCIA = {
+    TipoAviso.PACIENTE_VINCULADO: "avisar_vinculos",
+    TipoAviso.ALERTA_CUMPLIMIENTO: "avisar_alertas",
+    TipoAviso.CONSULTA_NUEVA: "avisar_consultas",
 }
 
 
@@ -97,11 +106,17 @@ class AvisoService:
     def __init__(self, db: Session, notificador: Notificador):
         self.db = db
         self.dispositivos = DispositivoRepository(db)
+        self.usuarios = UsuarioRepository(db)
         self.notificador = notificador
 
     def avisar(self, usuario_id: str, tipo: TipoAviso, entidad_id: str) -> None:
         """Un aviso fallido nunca debe romper la operación que lo originó."""
         try:
+            preferencia = PREFERENCIA.get(tipo)
+            if preferencia:
+                usuario = self.usuarios.buscar_por_id(usuario_id)
+                if usuario is None or not getattr(usuario, preferencia):
+                    return
             tokens = self.dispositivos.tokens_de(usuario_id)
             if not tokens:
                 return

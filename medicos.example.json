@@ -2,6 +2,7 @@
   {
     "nombre": "Dr. Carlos Méndez",
     "email": "dr.mendez@medialert.test",
+    "telefono": "+529611234567",
     "password": "cambia-esta-contraseña"
   }
 ]

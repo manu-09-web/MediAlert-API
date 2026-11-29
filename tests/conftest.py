@@ -142,6 +142,7 @@ def receta(client, vinculados):
             "dosis": "400 mg (1 tableta)",
             "intervaloHoras": 8,
             "duracionDias": 5,
+            "metodoFirma": "HUELLA",
             "indicaciones": "Tomar después de los alimentos con agua.",
         },
         headers=auth(medico["accessToken"]),

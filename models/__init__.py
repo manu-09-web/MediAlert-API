@@ -4,6 +4,7 @@ from models.receta import (
     RESUELTAS,
     Alerta,
     EstadoReceta,
+    MetodoFirma,
     EstadoToma,
     EventoToma,
     Receta,
@@ -11,6 +12,7 @@ from models.receta import (
     TipoEvento,
     Toma,
 )
+from models.consulta import Consulta
 from models.contacto import IntentoVinculacion, MensajeContacto
 from models.usuario import Dispositivo, Rol, SesionRefresh, Usuario
 from models.vinculo import CodigoVinculacion, Vinculo
@@ -21,12 +23,14 @@ __all__ = [
     "RESUELTAS",
     "Alerta",
     "CodigoVinculacion",
+    "Consulta",
     "Dispositivo",
     "EstadoReceta",
     "EstadoToma",
     "EventoToma",
     "IntentoVinculacion",
     "MensajeContacto",
+    "MetodoFirma",
     "Receta",
     "ResultadoEvento",
     "Rol",

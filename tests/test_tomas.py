@@ -77,6 +77,7 @@ def test_tomas_perdidas_alertan_una_vez_y_se_corrigen_sin_internet(
 
     alertas = client.get(f"{API}/doctor/alerts?sinLeer=true", headers=auth(medico["accessToken"])).json()
     assert len(alertas) == 1 and alertas[0]["perdidas"] == 3 and alertas[0]["medicamento"].startswith("Ibuprofeno")
+    assert alertas[0]["intervaloHoras"] == 8
     pacientes = client.get(f"{API}/doctor/patients", headers=auth(medico["accessToken"])).json()
     assert pacientes[0]["perdidasSeguidas"] == 3 and pacientes[0]["alertasSinLeer"] == 1
     assert pacientes[0]["cumplimiento"] == 0
@@ -94,7 +95,7 @@ def test_cumplimiento_y_finalizacion(client, vinculados, reloj_falso, revisar):
     medico, paciente = vinculados
     receta = client.post(
         f"{API}/doctor/patients/{paciente['usuario']['id']}/prescriptions",
-        json={"medicamento": "Azitromicina", "dosis": "500 mg", "intervaloHoras": 24, "duracionDias": 10},
+        json={"medicamento": "Azitromicina", "dosis": "500 mg", "intervaloHoras": 24, "duracionDias": 10, "metodoFirma": "CREDENCIAL_DISPOSITIVO"},
         headers=auth(medico["accessToken"]),
     ).json()
     tomas = iniciar(client, paciente, receta["id"], reloj_falso.actual).json()["tomas"]

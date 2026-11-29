@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     tolerancia_minutos: int = 120
     posponer_minutos: int = 15
     max_posposiciones: int = 3
+    max_consultas_hora: int = 5
     intervalos_horas: list[int] = [4, 6, 8, 12, 24]
     max_duracion_dias: int = 90
     codigo_minutos: int = 15

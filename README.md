@@ -69,7 +69,8 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | POST | `/auth/login` | Público | Iniciar sesión | `rol` opcional (`MEDICO` o `PACIENTE`); si no coincide responde `403 ROL_INCORRECTO` |
 | POST | `/auth/refresh` | Público | — | Renueva la sesión; el refresh token anterior deja de servir |
 | POST | `/auth/logout` | Autenticado | Cerrar sesión | Revoca la sesión y quita el dispositivo |
-| GET | `/users/me` | Autenticado | — | Perfil y rol (`/me` funciona como alias) |
+| GET | `/users/me` | Autenticado | Mi perfil | Perfil, rol, `telefono` y `preferencias` (`/me` funciona como alias) |
+| PATCH | `/users/me/preferences` | Autenticado | Mi perfil | Cambia solo los interruptores enviados |
 | GET | `/contact` | Público | Contáctame | Correo, teléfono y WhatsApp para abrir con Intents |
 | POST | `/contact` | Público | Contáctame | Envía el formulario; si hay sesión, lo asocia al usuario |
 | PUT | `/me/devices/{installationId}` | Autenticado | Permisos | Registra el token de Firebase (`fcmToken`) |
@@ -82,9 +83,12 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | GET | `/doctor/prescriptions/{id}` | Médico | — | Receta con todas sus tomas |
 | POST | `/doctor/prescriptions/{id}/cancel` | Médico | Detalle paciente | Cancela la receta y sus tomas pendientes |
 | GET | `/doctor/alerts?sinLeer=true` | Médico | Panel médico | Alertas por tomas perdidas |
-| POST | `/doctor/alerts/{id}/read` | Médico | — | Marca una alerta como leída |
+| POST | `/doctor/alerts/{id}/read` | Médico | Alertas | Marca una alerta como leída |
+| GET | `/doctor/consultations?sinLeer=true` | Médico | — | Consultas de sus pacientes, de la más nueva a la más vieja |
+| POST | `/doctor/consultations/{id}/read` | Médico | — | Marca una consulta como leída |
 | POST | `/patient/link-codes/redeem` | Paciente | Vincular médico | Canjea el código; acepta `MED-8492` o solo `8492`. Tras 5 fallos en 15 minutos responde `429 DEMASIADOS_INTENTOS` |
-| GET | `/patient/doctors` | Paciente | Mis médicos | Médicos vinculados con sus `tratamientosActivos` |
+| GET | `/patient/doctors` | Paciente | Mis médicos, Contactar médico | Médicos vinculados con `telefono` y `tratamientosActivos` |
+| POST | `/patient/doctors/{id}/consultations` | Paciente | Contactar médico | Envía `motivo`, `mensaje` y `recetaId` opcional; avisa al médico. Más de 5 por hora responde `429 DEMASIADAS_CONSULTAS` |
 | GET | `/patient/prescriptions?estado=activas\|historial\|todas` | Paciente | Mis recetas, Historial | Recetas con su conteo de tomas |
 | GET | `/patient/prescriptions/{id}` | Paciente | Iniciar tratamiento | Receta con sus tomas |
 | POST | `/patient/prescriptions/{id}/start` | Paciente | Iniciar tratamiento | Genera las tomas a partir de `primeraToma` |
@@ -105,9 +109,14 @@ Crear receta (`POST /doctor/patients/{id}/prescriptions`):
   "dosis": "400 mg (1 tableta)",
   "intervaloHoras": 8,
   "duracionDias": 5,
-  "indicaciones": "Tomar después de los alimentos con agua."
+  "indicaciones": "Tomar después de los alimentos con agua.",
+  "metodoFirma": "HUELLA"
 }
 ```
+
+`metodoFirma` es `HUELLA` o `CREDENCIAL_DISPOSITIVO` (PIN o patrón). La app lo envía después de que `BiometricPrompt` confirma la identidad; la receta guarda `metodoFirma` y `firmadaEn`.
+
+Cada toma trae `limiteRespuesta` (hora en que se marcará como perdida) y `maxPosposiciones`, para la pantalla de recordatorio: “Pospuesta 1 de 3 veces”.
 
 Iniciar tratamiento (`POST /patient/prescriptions/{id}/start`):
 
@@ -163,6 +172,9 @@ La app arma la notificación con `titulo` y `cuerpo`, y usa `tipo` y `entidadId`
 | `RECETA_CANCELADA` | Paciente | Sincronizar, quitar alarmas y avisar |
 | `PACIENTE_VINCULADO` | Médico | Actualizar la lista de pacientes |
 | `ALERTA_CUMPLIMIENTO` | Médico | Mostrar la alerta y abrir la ficha del paciente |
+| `CONSULTA_NUEVA` | Médico | Abrir la consulta del paciente |
+
+Los avisos del médico respetan sus preferencias: `avisarVinculos`, `avisarAlertas` y `avisarConsultas`. Si están apagadas, la alerta o la consulta se guarda igual, pero no se envía el push.
 
 ## Reglas configurables
 
@@ -177,11 +189,14 @@ La app arma la notificación con `titulo` y `cuerpo`, y usa `tipo` y `entidadId`
 | `VENTANA_INTENTOS_MINUTOS` | 15 | Ventana en la que se cuentan los intentos fallidos |
 | `VENTANA_PRIMERA_TOMA_HORAS` | 24 | Hasta cuándo se puede programar la primera toma |
 | `TOMAS_PARA_ALERTA` | 3 | Tomas perdidas seguidas que generan alerta |
+| `MAX_CONSULTAS_HORA` | 5 | Consultas que un paciente puede enviar por hora |
 
 La revisión de tomas perdidas corre dentro de la API cada `REVISION_SEGUNDOS`. Si se despliega con varios procesos, pon `REVISION_AUTOMATICA=false` y ejecuta `python -m jobs.revisar_tomas` con cron.
 
 ## Producción
 
 El despliegue usa Docker, Caddy para HTTPS y RDS para PostgreSQL. Los pasos están en [DEPLOY.md](DEPLOY.md).
+
+El teléfono del médico se carga con `telefono` en `medicos.json`.
 
 Las tablas se crean al arrancar la API. Si después se cambian columnas de una tabla existente, habrá que migrarla a mano o agregar Alembic.

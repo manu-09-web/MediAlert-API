@@ -1,6 +1,6 @@
 import re
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 
 from models import Rol
 from schemas.base import Esquema
@@ -72,11 +72,53 @@ class LogoutEntrada(Esquema):
     installation_id: str | None = None
 
 
+class Preferencias(Esquema):
+    """Interruptores de Mi perfil.
+
+    Médico: `avisarAlertas` (3 tomas perdidas), `avisarVinculos` (nuevos pacientes) y
+    `avisarConsultas` deciden si llega el aviso push; la alerta o consulta se guarda igual.
+    Paciente: `vibracion` y `linterna` las aplica el celular al sonar una toma.
+    """
+
+    avisar_alertas: bool
+    avisar_vinculos: bool
+    avisar_consultas: bool
+    vibracion: bool
+    linterna: bool
+
+
+class PreferenciasEntrada(Esquema):
+    """Solo se cambian los campos enviados."""
+
+    avisar_alertas: bool | None = None
+    avisar_vinculos: bool | None = None
+    avisar_consultas: bool | None = None
+    vibracion: bool | None = None
+    linterna: bool | None = None
+
+
 class UsuarioSalida(Esquema):
     id: str
     nombre: str
     email: str
     rol: Rol
+    telefono: str | None = None
+    preferencias: Preferencias
+
+    @model_validator(mode="before")
+    @classmethod
+    def desde_modelo(cls, valor):
+        # Al convertir el modelo Usuario, agrupa sus columnas de preferencias
+        if hasattr(valor, "password_hash"):
+            return {
+                "id": valor.id,
+                "nombre": valor.nombre,
+                "email": valor.email,
+                "rol": valor.rol,
+                "telefono": valor.telefono,
+                "preferencias": Preferencias.model_validate(valor),
+            }
+        return valor
 
 
 class AuthRespuesta(Esquema):

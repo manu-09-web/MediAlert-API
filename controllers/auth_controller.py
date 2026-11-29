@@ -7,6 +7,7 @@ from schemas.auth import (
     DispositivoEntrada,
     LoginEntrada,
     LogoutEntrada,
+    PreferenciasEntrada,
     RefreshEntrada,
     RegistroEntrada,
     UsuarioSalida,
@@ -49,7 +50,17 @@ def cerrar_sesion(
 @router.get("/me", response_model=UsuarioSalida, include_in_schema=False)
 def perfil(usuario: Usuario = Depends(usuario_actual)):
     """Perfil y rol del usuario de la sesión. `/me` queda como alias."""
-    return usuario
+    return UsuarioSalida.model_validate(usuario)
+
+
+@router.patch("/users/me/preferences", response_model=UsuarioSalida)
+def cambiar_preferencias(
+    datos: PreferenciasEntrada,
+    usuario: Usuario = Depends(usuario_actual),
+    service: AuthService = Depends(auth_service),
+):
+    """Interruptores de Mi perfil. Solo cambia los campos enviados."""
+    return service.cambiar_preferencias(usuario, datos)
 
 
 @router.put("/me/devices/{installation_id}", status_code=status.HTTP_204_NO_CONTENT)

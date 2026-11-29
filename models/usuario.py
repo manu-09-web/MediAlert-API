@@ -21,6 +21,15 @@ class Usuario(Base):
     email: Mapped[str] = mapped_column(String(120), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     rol: Mapped[str] = mapped_column(String(10))
+    # Solo médicos: lo usa la pantalla Contactar médico para llamar o abrir WhatsApp
+    telefono: Mapped[str | None] = mapped_column(String(20))
+    # Preferencias de Mi perfil. Las del médico controlan qué avisos push recibe
+    avisar_alertas: Mapped[bool] = mapped_column(default=True)
+    avisar_vinculos: Mapped[bool] = mapped_column(default=True)
+    avisar_consultas: Mapped[bool] = mapped_column(default=True)
+    # Las del paciente las aplica el celular; se guardan para restaurarlas al reinstalar
+    vibracion: Mapped[bool] = mapped_column(default=True)
+    linterna: Mapped[bool] = mapped_column(default=False)
     creado_en: Mapped[datetime] = mapped_column(FechaUTC, default=lambda: reloj.ahora())
 
 

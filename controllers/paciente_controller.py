@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import AwareDatetime
 
-from core.dependencies import paciente_actual, tratamiento_service, vinculacion_service
+from core.dependencies import consulta_service, paciente_actual, tratamiento_service, vinculacion_service
 from models import Usuario
+from schemas.consulta import ConsultaEntrada, ConsultaSalida
 from schemas.receta import (
     EventosEntrada,
     EventosRespuesta,
@@ -15,6 +16,7 @@ from schemas.receta import (
 )
 from schemas.seguimiento import Cumplimiento
 from schemas.vinculacion import CanjearEntrada, MedicoVinculadoSalida
+from services.consulta_service import ConsultaService
 from services.tratamiento_service import TratamientoService
 from services.vinculacion_service import VinculacionService
 
@@ -33,6 +35,19 @@ def canjear_codigo(
 @router.get("/doctors", response_model=list[MedicoVinculadoSalida])
 def medicos(paciente: Usuario = Depends(paciente_actual), service: VinculacionService = Depends(vinculacion_service)):
     return service.medicos_de(paciente)
+
+
+@router.post(
+    "/doctors/{medico_id}/consultations", response_model=ConsultaSalida, status_code=status.HTTP_201_CREATED
+)
+def enviar_consulta(
+    medico_id: str,
+    datos: ConsultaEntrada,
+    paciente: Usuario = Depends(paciente_actual),
+    service: ConsultaService = Depends(consulta_service),
+):
+    """Contactar médico: envía una consulta rápida y avisa al médico por push."""
+    return service.enviar(paciente, medico_id, datos)
 
 
 @router.get("/prescriptions", response_model=list[RecetaSalida])
