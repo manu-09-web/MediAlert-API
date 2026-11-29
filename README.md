@@ -4,8 +4,8 @@ API REST de **MediAlert**, la app Android para que el médico recete, el pacient
 
 Hecha con **FastAPI + SQLAlchemy**. En desarrollo usa **SQLite** y en producción usa **PostgreSQL** en el mismo servidor EC2 de AWS, cambiando solo `DATABASE_URL`.
 
-- **URL de la API:** `https://<DOMINIO>/api/v1/` (se completa al desplegar)
-- **Documentación Swagger:** `https://<DOMINIO>/docs`
+- **URL de la API:** `https://medialert-api.duckdns.org/api/v1/`
+- **Documentación Swagger:** https://medialert-api.duckdns.org/docs
 - **Despliegue en AWS:** ver [DEPLOY.md](DEPLOY.md)
 - **Diagrama de la base de datos:** [docs/medialert.dbml](docs/medialert.dbml), para pegar en dbdiagram.io
 
