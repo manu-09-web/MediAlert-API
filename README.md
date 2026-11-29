@@ -70,12 +70,16 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | POST | `/auth/refresh` | Público | — | Renueva la sesión; el refresh token anterior deja de servir |
 | POST | `/auth/logout` | Autenticado | Cerrar sesión | Revoca la sesión y quita el dispositivo |
 | GET | `/users/me` | Autenticado | Mi perfil | Perfil, rol, `telefono` y `preferencias` (`/me` funciona como alias) |
+| PATCH | `/users/me` | Autenticado | Mi perfil | Cambia `nombre` o `telefono`; el correo y el rol no cambian |
 | PATCH | `/users/me/preferences` | Autenticado | Mi perfil | Cambia solo los interruptores enviados |
+| GET | `/contact` | Público | Contáctanos | Correo, teléfono y WhatsApp de MediAlert para abrir con Intents |
+| POST | `/contact` | Público | Contáctanos | Envía el formulario; si hay sesión, lo asocia al usuario |
 | PUT | `/me/devices/{installationId}` | Autenticado | Permisos | Registra el token de Firebase (`fcmToken`) |
 | DELETE | `/me/devices/{installationId}` | Autenticado | — | Quita el dispositivo |
 | POST | `/doctor/link-codes` | Médico | Vincular paciente | Genera `MED-0000`, válido 15 minutos y de un solo uso |
 | GET | `/doctor/patients` | Médico | Panel médico | Pacientes con cumplimiento, tomas perdidas seguidas y alertas |
 | GET | `/doctor/patients/{id}` | Médico | Detalle paciente | Cumplimiento y recetas activas |
+| DELETE | `/doctor/patients/{id}` | Médico | — | Desvincula al paciente; `409 TRATAMIENTOS_ACTIVOS` si tiene recetas activas |
 | POST | `/doctor/patients/{id}/prescriptions` | Médico | Crear receta | Emite la receta y avisa al paciente |
 | GET | `/doctor/patients/{id}/prescriptions?estado=activas\|historial\|todas` | Médico | Detalle paciente | Recetas del paciente |
 | GET | `/doctor/prescriptions/{id}` | Médico | — | Receta con todas sus tomas |
@@ -85,7 +89,8 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | GET | `/doctor/consultations?sinLeer=true` | Médico | — | Consultas de sus pacientes, de la más nueva a la más vieja |
 | POST | `/doctor/consultations/{id}/read` | Médico | — | Marca una consulta como leída |
 | POST | `/patient/link-codes/redeem` | Paciente | Vincular médico | Canjea el código; acepta `MED-8492` o solo `8492`. Tras 5 fallos en 15 minutos responde `429 DEMASIADOS_INTENTOS` |
-| GET | `/patient/doctors` | Paciente | Mis médicos, Contactar médico | Médicos vinculados con `email`, `telefono` y `tratamientosActivos` |
+| GET | `/patient/doctors` | Paciente | Mis médicos, Contactar médico | Médicos vinculados con `telefono` y `tratamientosActivos` |
+| DELETE | `/patient/doctors/{id}` | Paciente | — | Desvincula al médico; `409 TRATAMIENTOS_ACTIVOS` si hay recetas activas con él |
 | POST | `/patient/doctors/{id}/consultations` | Paciente | Contactar médico | Envía `motivo`, `mensaje` y `recetaId` opcional; avisa al médico. Más de 5 por hora responde `429 DEMASIADAS_CONSULTAS` |
 | GET | `/patient/prescriptions?estado=activas\|historial\|todas` | Paciente | Mis recetas, Historial | Recetas con su conteo de tomas |
 | GET | `/patient/prescriptions/{id}` | Paciente | Iniciar tratamiento | Receta con sus tomas |
@@ -134,6 +139,25 @@ Responder recordatorios (`POST /patient/dose-events`). El `id` de cada evento lo
 
 Cada evento regresa `APLICADO`, `DUPLICADO` o `RECHAZADO` con su `motivo`: `TOMA_NO_ENCONTRADA`, `FECHA_FUTURA`, `RECETA_CANCELADA`, `FUERA_DE_TOLERANCIA`, `TOMA_NO_PENDIENTE`, `LIMITE_POSPOSICIONES` o `TOMA_YA_RESPONDIDA`.
 
+### CRUD por proceso de negocio
+
+| Proceso | Crear | Leer | Actualizar | Eliminar |
+| --- | --- | --- | --- | --- |
+| Cuentas | `POST /auth/register` | `GET /users/me` | `PATCH /users/me`, `PATCH /users/me/preferences` | `POST /auth/logout` (sesión), `DELETE /me/devices/{id}` |
+| 1. Vinculación médico–paciente | `POST /doctor/link-codes`, `POST /patient/link-codes/redeem` | `GET /doctor/patients`, `GET /patient/doctors` | — | `DELETE /doctor/patients/{id}`, `DELETE /patient/doctors/{id}` |
+| 2. Recetas | `POST /doctor/patients/{id}/prescriptions` | `GET …/prescriptions`, `GET …/prescriptions/{id}` | `POST /patient/prescriptions/{id}/start` | `POST /doctor/prescriptions/{id}/cancel` (baja lógica) |
+| 3. Tomas y seguimiento | Las genera `start` | `GET /patient/doses`, `GET /patient/sync`, `GET /doctor/alerts` | `POST /patient/dose-events`, `POST /doctor/alerts/{id}/read` | — (el historial médico no se borra) |
+| Contacto | `POST /contact`, `POST /patient/doctors/{id}/consultations` | `GET /contact`, `GET /doctor/consultations` | `POST /doctor/consultations/{id}/read` | — |
+
+Las recetas emitidas no se editan ni se borran: por seguridad del paciente se **cancelan** y se emite otra, y quedan en el historial.
+
+## Contáctame
+
+La app tiene dos pantallas de contacto y ambas cumplen “formulario a la API + Intents”:
+
+- **Contactar médico** (paciente): con `email` y `telefono` de `GET /patient/doctors` abre el correo (`mailto:`), la llamada (`tel:`) y WhatsApp (`https://wa.me/<número>`). “Enviar consulta rápida” usa `POST /patient/doctors/{id}/consultations` y avisa al médico por push.
+- **Contáctanos** (desde Mi perfil, para ambos roles): `GET /contact` da el correo, teléfono y WhatsApp de MediAlert, y `POST /contact` guarda el formulario.
+
 ## Estados
 
 | Receta | Pantalla | | Toma | Significado |
@@ -153,13 +177,6 @@ Cumplimiento = tomadas / (tomadas + omitidas + perdidas) × 100. Es `null` mient
 3. Guarda los registros con *upsert* por `id`: la API puede volver a enviar cambios del mismo segundo.
 4. Programa con AlarmManager las tomas `PENDIENTE` de las próximas 48 horas y quita las alarmas de las tomas `CANCELADA`.
 5. Cuando el paciente responda, guarda el evento en Room y envíalo con WorkManager. Si falla, reenvía el mismo `id`.
-
-## Contáctame
-
-La pantalla **Contactar médico** cumple el Contáctame de la app:
-
-- **Intents:** con `email` y `telefono` de `GET /patient/doctors`, la app abre el correo (`ACTION_SENDTO` con `mailto:`), la llamada (`ACTION_DIAL` con `tel:`) y WhatsApp (`https://wa.me/<telefono sin +>`).
-- **Formulario:** “Enviar consulta rápida” manda `motivo` y `mensaje` a `POST /patient/doctors/{id}/consultations`. La API la guarda en `consultas` y avisa al médico por push.
 
 ## Avisos push
 

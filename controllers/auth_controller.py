@@ -7,6 +7,7 @@ from schemas.auth import (
     DispositivoEntrada,
     LoginEntrada,
     LogoutEntrada,
+    PerfilEntrada,
     PreferenciasEntrada,
     RefreshEntrada,
     RegistroEntrada,
@@ -51,6 +52,16 @@ def cerrar_sesion(
 def perfil(usuario: Usuario = Depends(usuario_actual)):
     """Perfil y rol del usuario de la sesión. `/me` queda como alias."""
     return UsuarioSalida.model_validate(usuario)
+
+
+@router.patch("/users/me", response_model=UsuarioSalida)
+def actualizar_perfil(
+    datos: PerfilEntrada,
+    usuario: Usuario = Depends(usuario_actual),
+    service: AuthService = Depends(auth_service),
+):
+    """Cambia el nombre o el teléfono. El correo y el rol no se cambian."""
+    return service.actualizar_perfil(usuario, datos)
 
 
 @router.patch("/users/me/preferences", response_model=UsuarioSalida)

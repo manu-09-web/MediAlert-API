@@ -7,8 +7,9 @@ from core import reloj
 from core.config import settings
 from core.errors import ApiError, conflicto
 from models import ACTIVAS, CodigoVinculacion, Usuario, Vinculo
+from repositories.contacto_repository import IntentoRepository
 from repositories.receta_repository import RecetaRepository
-from repositories.vinculo_repository import IntentoRepository, VinculoRepository
+from repositories.vinculo_repository import VinculoRepository
 from schemas.vinculacion import CanjearEntrada, CodigoSalida, MedicoVinculadoSalida
 from services.mapeos import medico_vinculado
 from services.notificaciones import AvisoService, TipoAviso
@@ -79,3 +80,13 @@ class VinculacionService:
             medico_vinculado(v, self.recetas.listar(paciente.id, ACTIVAS, medico_id=v.medico_id))
             for v in self.vinculos.de_paciente(paciente.id)
         ]
+
+    def desvincular(self, medico_id: str, paciente_id: str) -> None:
+        """Quita el vínculo. Si hay tratamientos activos, primero se deben cancelar o terminar."""
+        vinculo = self.vinculos.buscar(medico_id, paciente_id)
+        if vinculo is None:
+            raise ApiError(404, "VINCULO_NO_ENCONTRADO", "No existe ese vínculo")
+        if self.recetas.listar(paciente_id, ACTIVAS, medico_id=medico_id):
+            raise conflicto("TRATAMIENTOS_ACTIVOS", "Hay tratamientos activos; cancélalos antes de desvincular")
+        self.vinculos.eliminar(vinculo)
+        self.db.commit()

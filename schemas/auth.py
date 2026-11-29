@@ -98,6 +98,25 @@ class Preferencias(Esquema):
     linterna: bool
 
 
+class PerfilEntrada(Esquema):
+    """Solo se cambian los campos enviados. `telefono` vacío lo borra."""
+
+    nombre: str | None = None
+    telefono: str | None = None
+
+    @field_validator("nombre")
+    @classmethod
+    def validar_nombre(cls, v: str | None) -> str | None:
+        return None if v is None else RegistroEntrada.validar_nombre(v)
+
+    @field_validator("telefono")
+    @classmethod
+    def validar_telefono(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validar_telefono(v) or ""
+
+
 class PreferenciasEntrada(Esquema):
     """Solo se cambian los campos enviados."""
 
@@ -150,3 +169,4 @@ class DispositivoEntrada(Esquema):
         if not v or len(v) > 512:
             raise ValueError("Token de Firebase no válido")
         return v
+

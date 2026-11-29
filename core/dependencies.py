@@ -9,6 +9,7 @@ from models import Rol, Usuario
 from repositories.usuario_repository import UsuarioRepository
 from services.auth_service import AuthService
 from services.consulta_service import ConsultaService
+from services.contacto_service import ContactoService
 from services.notificaciones import AvisoService, obtener_notificador
 from services.receta_service import RecetaService
 from services.seguimiento_service import SeguimientoService
@@ -42,8 +43,22 @@ def seguimiento_service(db: Session = Depends(get_db)) -> SeguimientoService:
     return SeguimientoService(db)
 
 
+def contacto_service(db: Session = Depends(get_db)) -> ContactoService:
+    return ContactoService(db)
+
+
 def consulta_service(db: Session = Depends(get_db), avisos: AvisoService = Depends(aviso_service)):
     return ConsultaService(db, avisos)
+
+
+def usuario_opcional(
+    credenciales: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> Usuario | None:
+    """Para rutas públicas que también aceptan sesión, como Contáctame."""
+    if credenciales is None:
+        return None
+    return UsuarioRepository(db).buscar_por_id(leer_access_token(credenciales.credentials))
 
 
 def usuario_actual(

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from core.dependencies import (
     consulta_service,
@@ -38,6 +38,17 @@ def paciente(
     service: SeguimientoService = Depends(seguimiento_service),
 ):
     return service.paciente(medico, paciente_id)
+
+
+@router.delete("/patients/{paciente_id}", status_code=status.HTTP_204_NO_CONTENT)
+def desvincular_paciente(
+    paciente_id: str,
+    medico: Usuario = Depends(medico_actual),
+    service: VinculacionService = Depends(vinculacion_service),
+):
+    """Quita al paciente de la lista. Responde 409 si aún tiene tratamientos activos."""
+    service.desvincular(medico.id, paciente_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

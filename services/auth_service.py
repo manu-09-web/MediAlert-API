@@ -22,6 +22,7 @@ from schemas.auth import (
     LogoutEntrada,
     RefreshEntrada,
     RegistroEntrada,
+    PerfilEntrada,
     PreferenciasEntrada,
     UsuarioSalida,
 )
@@ -111,5 +112,14 @@ class AuthService:
     def cambiar_preferencias(self, usuario: Usuario, datos: PreferenciasEntrada) -> UsuarioSalida:
         for campo, valor in datos.model_dump(exclude_none=True).items():
             setattr(usuario, campo, valor)
+        self.db.commit()
+        return UsuarioSalida.model_validate(usuario)
+
+    def actualizar_perfil(self, usuario: Usuario, datos: PerfilEntrada) -> UsuarioSalida:
+        cambios = datos.model_dump(exclude_unset=True, exclude_none=True)
+        if "nombre" in cambios:
+            usuario.nombre = cambios["nombre"]
+        if "telefono" in cambios:
+            usuario.telefono = cambios["telefono"] or None
         self.db.commit()
         return UsuarioSalida.model_validate(usuario)

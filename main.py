@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 import models  # noqa: F401  (registra las tablas)
-from controllers import auth_controller, medico_controller, paciente_controller
+from controllers import auth_controller, contacto_controller, medico_controller, paciente_controller
 from core.config import settings
 from core.database import Base, engine
 from core.errors import registrar_errores
@@ -43,6 +43,7 @@ registrar_errores(app)
 
 for router in (
     auth_controller.router,
+    contacto_controller.router,
     medico_controller.router,
     paciente_controller.router,
 ):

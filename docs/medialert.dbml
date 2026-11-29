@@ -196,6 +196,23 @@ Table alertas {
   Note: 'Aviso al médico por 3 tomas perdidas seguidas. Una por racha.'
 }
 
+Table mensajes_contacto {
+  id varchar(36) [pk]
+  usuario_id varchar(36)
+  nombre varchar(80) [not null]
+  email varchar(120) [not null]
+  telefono varchar(20)
+  asunto varchar(120) [not null]
+  mensaje varchar(2000) [not null]
+  creado_en timestamptz [not null]
+
+  Indexes {
+    usuario_id
+  }
+
+  Note: 'Formularios enviados desde la pantalla Contáctanos.'
+}
+
 Table consultas {
   id varchar(36) [pk]
   paciente_id varchar(36) [not null]
@@ -212,7 +229,7 @@ Table consultas {
     (medico_id, leida_en) [name: 'ix_consultas_medico_leida']
   }
 
-  Note: 'Contáctame de la app: consultas rápidas de la pantalla Contactar médico. Máximo 5 por hora por paciente.'
+  Note: 'Consultas rápidas de la pantalla Contactar médico. Máximo 5 por hora por paciente.'
 }
 
 Table intentos_vinculacion {
@@ -245,6 +262,7 @@ Ref: alertas.medico_id > usuarios.id [delete: cascade]
 Ref: alertas.paciente_id > usuarios.id [delete: cascade]
 Ref: alertas.receta_id > recetas.id [delete: cascade]
 Ref: alertas.ultima_toma_id > tomas.id [delete: cascade]
+Ref: mensajes_contacto.usuario_id > usuarios.id [delete: set null]
 Ref: intentos_vinculacion.paciente_id > usuarios.id [delete: cascade]
 Ref: consultas.paciente_id > usuarios.id [delete: cascade]
 Ref: consultas.medico_id > usuarios.id [delete: cascade]

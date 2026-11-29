@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import AwareDatetime
 
 from core.dependencies import consulta_service, paciente_actual, tratamiento_service, vinculacion_service
@@ -35,6 +35,17 @@ def canjear_codigo(
 @router.get("/doctors", response_model=list[MedicoVinculadoSalida])
 def medicos(paciente: Usuario = Depends(paciente_actual), service: VinculacionService = Depends(vinculacion_service)):
     return service.medicos_de(paciente)
+
+
+@router.delete("/doctors/{medico_id}", status_code=status.HTTP_204_NO_CONTENT)
+def desvincular_medico(
+    medico_id: str,
+    paciente: Usuario = Depends(paciente_actual),
+    service: VinculacionService = Depends(vinculacion_service),
+):
+    """Quita al médico de Mis médicos. Responde 409 si aún hay tratamientos activos con él."""
+    service.desvincular(medico_id, paciente.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

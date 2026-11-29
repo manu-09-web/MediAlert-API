@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     firebase_credenciales: str | None = None
     firebase_credenciales_json: str | None = None
 
+    # Datos que muestra la pantalla Contáctame (correo, teléfono y WhatsApp)
+    contacto_email: str = "contacto@medialert.app"
+    contacto_telefono: str = "+529610000000"
+    contacto_whatsapp: str = "+529610000000"
+
     @field_validator("jwt_secret")
     @classmethod
     def validar_secreto(cls, v: str) -> str:

@@ -13,8 +13,9 @@ from models.receta import (
     Toma,
 )
 from models.consulta import Consulta
+from models.contacto import IntentoVinculacion, MensajeContacto
 from models.usuario import Dispositivo, Rol, SesionRefresh, Usuario
-from models.vinculo import CodigoVinculacion, IntentoVinculacion, Vinculo
+from models.vinculo import CodigoVinculacion, Vinculo
 
 __all__ = [
     "ACTIVAS",
@@ -28,6 +29,7 @@ __all__ = [
     "EstadoToma",
     "EventoToma",
     "IntentoVinculacion",
+    "MensajeContacto",
     "MetodoFirma",
     "Receta",
     "ResultadoEvento",

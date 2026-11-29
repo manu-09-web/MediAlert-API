@@ -85,6 +85,9 @@ DATABASE_URL=postgresql+psycopg://medialert:<contraseña>@<endpoint-de-rds>:5432
 JWT_SECRET=<clave aleatoria de 48 caracteres o más>
 FIREBASE_CREDENCIALES=secrets/firebase.json
 DOMINIO=3-15-20-1.sslip.io
+CONTACTO_EMAIL=<correo del equipo>
+CONTACTO_TELEFONO=<teléfono del equipo>
+CONTACTO_WHATSAPP=<WhatsApp del equipo>
 ```
 
 Para generar `JWT_SECRET`:
