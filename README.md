@@ -71,8 +71,6 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | POST | `/auth/logout` | Autenticado | Cerrar sesión | Revoca la sesión y quita el dispositivo |
 | GET | `/users/me` | Autenticado | Mi perfil | Perfil, rol, `telefono` y `preferencias` (`/me` funciona como alias) |
 | PATCH | `/users/me/preferences` | Autenticado | Mi perfil | Cambia solo los interruptores enviados |
-| GET | `/contact` | Público | Contáctame | Correo, teléfono y WhatsApp para abrir con Intents |
-| POST | `/contact` | Público | Contáctame | Envía el formulario; si hay sesión, lo asocia al usuario |
 | PUT | `/me/devices/{installationId}` | Autenticado | Permisos | Registra el token de Firebase (`fcmToken`) |
 | DELETE | `/me/devices/{installationId}` | Autenticado | — | Quita el dispositivo |
 | POST | `/doctor/link-codes` | Médico | Vincular paciente | Genera `MED-0000`, válido 15 minutos y de un solo uso |
@@ -87,7 +85,7 @@ Con `422 VALIDACION`, `detalles` trae `[{ "campo": "intervaloHoras", "mensaje": 
 | GET | `/doctor/consultations?sinLeer=true` | Médico | — | Consultas de sus pacientes, de la más nueva a la más vieja |
 | POST | `/doctor/consultations/{id}/read` | Médico | — | Marca una consulta como leída |
 | POST | `/patient/link-codes/redeem` | Paciente | Vincular médico | Canjea el código; acepta `MED-8492` o solo `8492`. Tras 5 fallos en 15 minutos responde `429 DEMASIADOS_INTENTOS` |
-| GET | `/patient/doctors` | Paciente | Mis médicos, Contactar médico | Médicos vinculados con `telefono` y `tratamientosActivos` |
+| GET | `/patient/doctors` | Paciente | Mis médicos, Contactar médico | Médicos vinculados con `email`, `telefono` y `tratamientosActivos` |
 | POST | `/patient/doctors/{id}/consultations` | Paciente | Contactar médico | Envía `motivo`, `mensaje` y `recetaId` opcional; avisa al médico. Más de 5 por hora responde `429 DEMASIADAS_CONSULTAS` |
 | GET | `/patient/prescriptions?estado=activas\|historial\|todas` | Paciente | Mis recetas, Historial | Recetas con su conteo de tomas |
 | GET | `/patient/prescriptions/{id}` | Paciente | Iniciar tratamiento | Receta con sus tomas |
@@ -155,6 +153,13 @@ Cumplimiento = tomadas / (tomadas + omitidas + perdidas) × 100. Es `null` mient
 3. Guarda los registros con *upsert* por `id`: la API puede volver a enviar cambios del mismo segundo.
 4. Programa con AlarmManager las tomas `PENDIENTE` de las próximas 48 horas y quita las alarmas de las tomas `CANCELADA`.
 5. Cuando el paciente responda, guarda el evento en Room y envíalo con WorkManager. Si falla, reenvía el mismo `id`.
+
+## Contáctame
+
+La pantalla **Contactar médico** cumple el Contáctame de la app:
+
+- **Intents:** con `email` y `telefono` de `GET /patient/doctors`, la app abre el correo (`ACTION_SENDTO` con `mailto:`), la llamada (`ACTION_DIAL` con `tel:`) y WhatsApp (`https://wa.me/<telefono sin +>`).
+- **Formulario:** “Enviar consulta rápida” manda `motivo` y `mensaje` a `POST /patient/doctors/{id}/consultations`. La API la guarda en `consultas` y avisa al médico por push.
 
 ## Avisos push
 

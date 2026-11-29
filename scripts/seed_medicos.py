@@ -13,8 +13,7 @@ from core.database import Base, SessionLocal, engine
 from core.security import cifrar_password
 from models import Rol, Usuario
 from repositories.usuario_repository import UsuarioRepository
-from schemas.auth import RegistroEntrada
-from schemas.contacto import ContactoEntrada
+from schemas.auth import RegistroEntrada, validar_telefono
 
 
 def cargar(ruta: Path) -> None:
@@ -25,7 +24,7 @@ def cargar(ruta: Path) -> None:
         usuarios = UsuarioRepository(db)
         for dato in medicos:
             datos = RegistroEntrada(**dato)  # mismas validaciones que el registro
-            telefono = ContactoEntrada.validar_telefono(dato.get("telefono"))
+            telefono = validar_telefono(dato.get("telefono"))
             if usuarios.buscar_por_email(datos.email):
                 print(f"Ya existe: {datos.email}")
                 continue

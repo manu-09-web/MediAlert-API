@@ -6,6 +6,7 @@ from models import Rol
 from schemas.base import Esquema
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+TELEFONO = re.compile(r"^\+?[0-9]{8,15}$")
 
 
 def _email(v: str) -> str:
@@ -14,6 +15,16 @@ def _email(v: str) -> str:
         raise ValueError("Escribe tu correo")
     if len(v) > 120 or not EMAIL.match(v):
         raise ValueError("Correo no válido")
+    return v
+
+
+def validar_telefono(v: str | None) -> str | None:
+    """Quita espacios, guiones y paréntesis. Vacío = sin teléfono."""
+    if v is None or not v.strip():
+        return None
+    v = re.sub(r"[\s()-]", "", v)
+    if not TELEFONO.match(v):
+        raise ValueError("Teléfono no válido (8 a 15 dígitos)")
     return v
 
 

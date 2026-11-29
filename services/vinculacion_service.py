@@ -7,9 +7,8 @@ from core import reloj
 from core.config import settings
 from core.errors import ApiError, conflicto
 from models import ACTIVAS, CodigoVinculacion, Usuario, Vinculo
-from repositories.contacto_repository import IntentoRepository
 from repositories.receta_repository import RecetaRepository
-from repositories.vinculo_repository import VinculoRepository
+from repositories.vinculo_repository import IntentoRepository, VinculoRepository
 from schemas.vinculacion import CanjearEntrada, CodigoSalida, MedicoVinculadoSalida
 from services.mapeos import medico_vinculado
 from services.notificaciones import AvisoService, TipoAviso

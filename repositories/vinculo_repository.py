@@ -1,9 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from models import CodigoVinculacion, Usuario, Vinculo
+from models import CodigoVinculacion, IntentoVinculacion, Usuario, Vinculo
 
 
 class VinculoRepository:
@@ -54,4 +54,22 @@ class VinculoRepository:
                 CodigoVinculacion.expira_en > ahora,
             )
             .values(expira_en=ahora)
+        )
+
+
+class IntentoRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def registrar(self, paciente_id: str, exitoso: bool) -> None:
+        self.db.add(IntentoVinculacion(paciente_id=paciente_id, exitoso=exitoso))
+        self.db.flush()
+
+    def fallidos_desde(self, paciente_id: str, desde: datetime) -> int:
+        return self.db.scalar(
+            select(func.count(IntentoVinculacion.id)).where(
+                IntentoVinculacion.paciente_id == paciente_id,
+                IntentoVinculacion.exitoso.is_(False),
+                IntentoVinculacion.creado_en >= desde,
+            )
         )
